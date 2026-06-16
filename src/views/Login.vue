@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-[#667eea] to-[#764ba2] flex-center">
-    <div class="w-400px bg-white rounded-12px p-40px shadow-lg">
-      <h2 class="text-center text-24px font-bold mb-30px text-gray-800">影视管理系统</h2>
+  <div class="min-h-screen bg-gray-50 flex-center">
+    <div class="w-400px bg-white rounded-8px p-40px border border-gray-200">
+      <h2 class="text-center text-22px font-bold mb-28px text-gray-800">影视管理系统</h2>
 
       <el-tabs v-model="activeTab" class="mb-20px">
         <el-tab-pane label="登录" name="login" />
