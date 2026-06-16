@@ -54,13 +54,19 @@
       <el-tab-pane label="评论审核" name="comments">
         <div class="flex-between mb-16px">
           <span class="text-16px font-bold">评论列表</span>
-          <el-select v-model="commentFilter" placeholder="状态筛选" clearable style="width: 140px" @change="loadComments">
-            <el-option label="全部" value="" />
-            <el-option label="待审核" value="PENDING" />
-            <el-option label="已通过" value="APPROVED" />
-            <el-option label="已拒绝" value="REJECTED" />
-          </el-select>
+          <div class="flex gap-12px">
+            <el-select v-model="selectedVideoId" placeholder="选择影视" clearable style="width: 200px" @change="loadComments">
+              <el-option v-for="v in videoList" :key="v.id" :label="v.title" :value="v.id" />
+            </el-select>
+            <el-select v-model="commentFilter" placeholder="状态筛选" clearable style="width: 140px" @change="filterComments">
+              <el-option label="全部" value="" />
+              <el-option label="待审核" value="PENDING" />
+              <el-option label="已通过" value="APPROVED" />
+              <el-option label="已拒绝" value="REJECTED" />
+            </el-select>
+          </div>
         </div>
+        <el-empty v-if="!selectedVideoId" description="请先选择一个影视" />
         <el-table :data="commentList" v-loading="commentLoading" stripe border>
           <el-table-column prop="id" label="ID" width="60" />
           <el-table-column prop="username" label="用户" width="100" show-overflow-tooltip />
@@ -168,7 +174,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listVideos, createVideo, updateVideo, deleteVideo, updateVideoStatus } from '@/api/video'
-import { getAllComments, reviewComment } from '@/api/comment'
+import { getCommentsByVideo, reviewComment } from '@/api/comment'
 import { getAllLogs, getLogCount, clearLogs } from '@/api/log'
 
 const activeTab = ref('videos')
@@ -279,24 +285,36 @@ const handleStatusChange = async (id, status) => {
 
 // ========== 评论审核 ==========
 const commentList = ref([])
+const allComments = ref([])
 const commentLoading = ref(false)
 const commentFilter = ref('')
+const selectedVideoId = ref('')
 
 const commentStatusTag = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' }
 const commentStatusText = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已拒绝' }
 
 const loadComments = async () => {
+  if (!selectedVideoId.value) {
+    commentList.value = []
+    allComments.value = []
+    return
+  }
   commentLoading.value = true
   try {
-    const all = await getAllComments() || []
-    commentList.value = commentFilter.value
-      ? all.filter(c => c.status === commentFilter.value)
-      : all
+    allComments.value = await getCommentsByVideo(selectedVideoId.value) || []
+    filterComments()
   } catch {
     commentList.value = []
+    allComments.value = []
   } finally {
     commentLoading.value = false
   }
+}
+
+const filterComments = () => {
+  commentList.value = commentFilter.value
+    ? allComments.value.filter(c => c.status === commentFilter.value)
+    : allComments.value
 }
 
 const handleReviewComment = async (id, status) => {

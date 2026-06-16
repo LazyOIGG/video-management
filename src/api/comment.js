@@ -1,10 +1,5 @@
 import request from "@/utils/request";
 
-// 获取所有评论（管理员）
-export function getAllComments() {
-  return request.get("/comments");
-}
-
 // 发表评论
 export function createComment(userId, data) {
   return request.post("/comments", data, { params: { userId } });
