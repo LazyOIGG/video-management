@@ -669,6 +669,49 @@
         }
       }
     },
+    "/api/comments/admin/batch-review": {
+      "post": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "批量审核评论（管理员）",
+        "operationId": "batchReview",
+        "parameters": [
+          {
+            "name": "commentIds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/videos/type/{videoType}": {
       "get": {
         "tags": [
@@ -1320,6 +1363,132 @@
         }
       }
     },
+    "/api/comments/admin/review-list": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取待审核和已拒绝评论列表（管理员）",
+        "operationId": "getReviewList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/admin/rejected": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取已拒绝评论列表（管理员）",
+        "operationId": "getRejectedComments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/admin/rejected/count": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取已拒绝评论数量（管理员）",
+        "operationId": "getRejectedCount",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLong"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/admin/pending": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取待审核评论列表（管理员）",
+        "operationId": "getPendingComments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/admin/pending/count": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取待审核评论数量（管理员）",
+        "operationId": "getPendingCount",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLong"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/admin/all": {
+      "get": {
+        "tags": [
+          "评论管理"
+        ],
+        "summary": "获取所有评论列表（管理员）",
+        "operationId": "getAllComments",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommentDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/comments/{id}": {
       "delete": {
         "tags": [
@@ -1892,6 +2061,24 @@
           }
         }
       },
+      "ApiResponseListCommentDTO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDTO"
+            }
+          }
+        }
+      },
       "ApiResponseListVideoDTO": {
         "type": "object",
         "properties": {
@@ -2052,7 +2239,7 @@
           }
         }
       },
-      "ApiResponseListCommentDTO": {
+      "ApiResponseLong": {
         "type": "object",
         "properties": {
           "code": {
@@ -2063,10 +2250,8 @@
             "type": "string"
           },
           "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommentDTO"
-            }
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

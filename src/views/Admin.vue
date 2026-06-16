@@ -53,23 +53,31 @@
       <!-- 评论审核 -->
       <el-tab-pane label="评论审核" name="comments">
         <div class="flex-between mb-16px">
-          <span class="text-16px font-bold">评论列表</span>
+          <div class="flex items-center gap-16px">
+            <span class="text-16px font-bold">评论审核</span>
+            <el-tag type="warning">待审核 {{ pendingCount }}</el-tag>
+            <el-tag type="danger">已拒绝 {{ rejectedCount }}</el-tag>
+          </div>
           <div class="flex gap-12px">
-            <el-select v-model="selectedVideoId" placeholder="选择影视" clearable style="width: 200px" @change="loadComments">
-              <el-option v-for="v in videoList" :key="v.id" :label="v.title" :value="v.id" />
+            <el-select v-model="commentFilter" placeholder="状态筛选" clearable style="width: 160px" @change="loadComments">
+              <el-option label="全部" value="all" />
+              <el-option label="待审核" value="pending" />
+              <el-option label="已拒绝" value="rejected" />
+              <el-option label="待审核+已拒绝" value="review-list" />
             </el-select>
-            <el-select v-model="commentFilter" placeholder="状态筛选" clearable style="width: 140px" @change="filterComments">
-              <el-option label="全部" value="" />
-              <el-option label="待审核" value="PENDING" />
-              <el-option label="已通过" value="APPROVED" />
-              <el-option label="已拒绝" value="REJECTED" />
-            </el-select>
+            <el-button @click="loadComments">刷新</el-button>
           </div>
         </div>
-        <el-empty v-if="!selectedVideoId" description="请先选择一个影视" />
-        <el-table :data="commentList" v-loading="commentLoading" stripe border>
+        <el-table
+          :data="commentList"
+          v-loading="commentLoading"
+          stripe border
+          @selection-change="handleCommentSelectionChange"
+        >
+          <el-table-column type="selection" width="50" />
           <el-table-column prop="id" label="ID" width="60" />
           <el-table-column prop="username" label="用户" width="100" show-overflow-tooltip />
+          <el-table-column prop="videoTitle" label="影视" width="150" show-overflow-tooltip />
           <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
           <el-table-column prop="rating" label="评分" width="80" />
           <el-table-column prop="status" label="状态" width="90">
@@ -93,6 +101,12 @@
             </template>
           </el-table-column>
         </el-table>
+        <!-- 批量操作 -->
+        <div v-if="selectedComments.length > 0" class="mt-16px flex gap-12px">
+          <span class="text-14px text-gray-500">已选 {{ selectedComments.length }} 条</span>
+          <el-button type="success" size="small" @click="handleBatchReview('APPROVED')">批量通过</el-button>
+          <el-button type="danger" size="small" @click="handleBatchReview('REJECTED')">批量拒绝</el-button>
+        </div>
       </el-tab-pane>
 
       <!-- 系统日志 -->
@@ -174,7 +188,10 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listVideos, createVideo, updateVideo, deleteVideo, updateVideoStatus } from '@/api/video'
-import { getCommentsByVideo, reviewComment } from '@/api/comment'
+import {
+  getAllComments, getPendingComments, getRejectedComments, getReviewList,
+  getPendingCount, getRejectedCount, reviewComment, batchReview
+} from '@/api/comment'
 import { getAllLogs, getLogCount, clearLogs } from '@/api/log'
 
 const activeTab = ref('videos')
@@ -285,36 +302,50 @@ const handleStatusChange = async (id, status) => {
 
 // ========== 评论审核 ==========
 const commentList = ref([])
-const allComments = ref([])
 const commentLoading = ref(false)
-const commentFilter = ref('')
-const selectedVideoId = ref('')
+const commentFilter = ref('review-list')
+const selectedComments = ref([])
+const pendingCount = ref(0)
+const rejectedCount = ref(0)
 
 const commentStatusTag = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' }
 const commentStatusText = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已拒绝' }
 
-const loadComments = async () => {
-  if (!selectedVideoId.value) {
-    commentList.value = []
-    allComments.value = []
-    return
+const loadCommentCounts = async () => {
+  try {
+    const [pending, rejected] = await Promise.all([getPendingCount(), getRejectedCount()])
+    pendingCount.value = pending || 0
+    rejectedCount.value = rejected || 0
+  } catch {
+    pendingCount.value = 0
+    rejectedCount.value = 0
   }
+}
+
+const loadComments = async () => {
   commentLoading.value = true
   try {
-    allComments.value = await getCommentsByVideo(selectedVideoId.value) || []
-    filterComments()
+    const filter = commentFilter.value || 'review-list'
+    let data
+    if (filter === 'all') {
+      data = await getAllComments()
+    } else if (filter === 'pending') {
+      data = await getPendingComments()
+    } else if (filter === 'rejected') {
+      data = await getRejectedComments()
+    } else {
+      data = await getReviewList()
+    }
+    commentList.value = data || []
   } catch {
     commentList.value = []
-    allComments.value = []
   } finally {
     commentLoading.value = false
   }
 }
 
-const filterComments = () => {
-  commentList.value = commentFilter.value
-    ? allComments.value.filter(c => c.status === commentFilter.value)
-    : allComments.value
+const handleCommentSelectionChange = (selection) => {
+  selectedComments.value = selection
 }
 
 const handleReviewComment = async (id, status) => {
@@ -322,6 +353,21 @@ const handleReviewComment = async (id, status) => {
     await reviewComment(id, status)
     ElMessage.success(status === 'APPROVED' ? '已通过' : '已拒绝')
     loadComments()
+    loadCommentCounts()
+  } catch {
+    // 错误已处理
+  }
+}
+
+const handleBatchReview = async (status) => {
+  const ids = selectedComments.value.map(c => c.id)
+  if (ids.length === 0) return
+  try {
+    await batchReview(ids, status)
+    ElMessage.success(status === 'APPROVED' ? '批量通过成功' : '批量拒绝成功')
+    selectedComments.value = []
+    loadComments()
+    loadCommentCounts()
   } catch {
     // 错误已处理
   }
@@ -359,5 +405,6 @@ const handleClearLogs = async () => {
 // ========== 初始化 ==========
 onMounted(() => {
   loadVideos()
+  loadCommentCounts()
 })
 </script>
