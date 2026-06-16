@@ -303,7 +303,7 @@ const handleStatusChange = async (id, status) => {
 // ========== 评论审核 ==========
 const commentList = ref([])
 const commentLoading = ref(false)
-const commentFilter = ref('review-list')
+const commentFilter = ref('all')
 const selectedComments = ref([])
 const pendingCount = ref(0)
 const rejectedCount = ref(0)
@@ -325,7 +325,7 @@ const loadCommentCounts = async () => {
 const loadComments = async () => {
   commentLoading.value = true
   try {
-    const filter = commentFilter.value || 'review-list'
+    const filter = commentFilter.value || 'all'
     let data
     if (filter === 'all') {
       data = await getAllComments()
