@@ -16,6 +16,12 @@
             </template>
           </el-table-column>
           <el-table-column prop="director" label="导演" width="100" show-overflow-tooltip />
+          <el-table-column label="视频" width="100">
+            <template #default="{ row }">
+              <el-tag v-if="row.videoUrl" type="success" size="small">已上传</el-tag>
+              <el-tag v-else type="info" size="small">无</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="rating" label="评分" width="80" />
           <el-table-column label="状态" width="120">
             <template #default="{ row }">
@@ -175,6 +181,29 @@
             <el-radio :value="0">付费</el-radio>
           </el-radio-group>
         </el-form-item>
+        <el-form-item label="视频地址">
+          <el-input v-model="videoForm.videoUrl" placeholder="视频文件URL（上传后自动填充）" />
+        </el-form-item>
+        <el-form-item label="上传视频">
+          <el-upload
+            ref="uploadRef"
+            :auto-upload="false"
+            :limit="1"
+            :on-change="handleFileChange"
+            :on-exceed="handleExceed"
+            accept="video/*"
+          >
+            <el-button type="primary">
+              {{ editingVideo ? '重新上传视频' : '选择视频文件' }}
+            </el-button>
+            <template #tip>
+              <div class="text-12px text-gray-400">支持 mp4, avi, mkv 等格式，上传后自动填充视频地址</div>
+              <div v-if="editingVideo && videoForm.videoUrl" class="text-12px text-green-500">
+                当前视频: {{ videoForm.videoUrl }}
+              </div>
+            </template>
+          </el-upload>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="videoDialogVisible = false">取消</el-button>
@@ -187,7 +216,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listVideos, createVideo, updateVideo, deleteVideo, updateVideoStatus } from '@/api/video'
+import { listVideos, createVideo, updateVideo, deleteVideo, updateVideoStatus, uploadVideo } from '@/api/video'
 import {
   getAllComments, getPendingComments, getRejectedComments, getReviewList,
   getPendingCount, getRejectedCount, reviewComment, batchReview
@@ -218,6 +247,9 @@ const videoForm = ref({
   isFree: 1,
 })
 
+const uploadRef = ref(null)
+const selectedFile = ref(null)
+
 const videoRules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   videoType: [{ required: true, message: '请选择类型', trigger: 'change' }],
@@ -234,6 +266,41 @@ const loadVideos = async () => {
   }
 }
 
+const handleFileChange = (file) => {
+  console.log('选择文件:', file)
+  console.log('文件对象:', file.raw)
+  selectedFile.value = file.raw
+  ElMessage.success('已选择文件: ' + file.name)
+}
+
+const handleExceed = () => {
+  ElMessage.warning('只能选择一个视频文件')
+}
+
+const uploadVideoFile = async () => {
+  if (!selectedFile.value) {
+    ElMessage.warning('请先选择视频文件')
+    return null
+  }
+  try {
+    ElMessage.info('正在上传视频...')
+    console.log('开始上传文件:', selectedFile.value.name, '大小:', selectedFile.value.size)
+    const result = await uploadVideo(selectedFile.value)
+    console.log('上传结果:', result)
+    if (result && result.url) {
+      ElMessage.success('视频上传成功，地址: ' + result.url)
+      return result.url
+    } else {
+      ElMessage.error('视频上传失败：未获取到URL')
+      return null
+    }
+  } catch (error) {
+    console.error('上传错误:', error)
+    ElMessage.error('视频上传失败: ' + (error.message || '未知错误'))
+    return null
+  }
+}
+
 const openVideoDialog = (video) => {
   editingVideo.value = video || null
   if (video) {
@@ -244,6 +311,7 @@ const openVideoDialog = (video) => {
       actors: video.actors || '',
       genre: video.genre || '',
       coverUrl: video.coverUrl || '',
+      videoUrl: video.videoUrl || '',
       description: video.description || '',
       releaseDate: video.releaseDate || '',
       isFree: video.isFree ?? 1,
@@ -251,8 +319,12 @@ const openVideoDialog = (video) => {
   } else {
     videoForm.value = {
       title: '', videoType: '', director: '', actors: '',
-      genre: '', coverUrl: '', description: '', releaseDate: '', isFree: 1,
+      genre: '', coverUrl: '', videoUrl: '', description: '', releaseDate: '', isFree: 1,
     }
+  }
+  selectedFile.value = null
+  if (uploadRef.value) {
+    uploadRef.value.clearFiles()
   }
   videoDialogVisible.value = true
 }
@@ -264,17 +336,34 @@ const handleSubmitVideo = async () => {
 
   videoSubmitting.value = true
   try {
+    // 上传视频文件（新增和编辑都支持）
+    if (selectedFile.value) {
+      console.log('需要上传视频文件')
+      const videoUrl = await uploadVideoFile()
+      console.log('上传后获取的URL:', videoUrl)
+      if (videoUrl) {
+        videoForm.value.videoUrl = videoUrl
+      }
+    }
+
     if (editingVideo.value) {
+      console.log('更新视频:', editingVideo.value.id, videoForm.value)
       await updateVideo(editingVideo.value.id, videoForm.value)
       ElMessage.success('更新成功')
     } else {
+      console.log('创建视频:', videoForm.value)
       await createVideo(videoForm.value)
       ElMessage.success('创建成功')
     }
     videoDialogVisible.value = false
+    selectedFile.value = null
+    if (uploadRef.value) {
+      uploadRef.value.clearFiles()
+    }
     loadVideos()
-  } catch {
-    // 错误已处理
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败: ' + (error.message || '未知错误'))
   } finally {
     videoSubmitting.value = false
   }

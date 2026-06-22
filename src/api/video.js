@@ -69,3 +69,14 @@ export function getFreeVideos() {
 export function updateVideoStatus(id, status) {
   return request.put(`/videos/${id}/status`, null, { params: { status } });
 }
+
+// 上传视频文件（管理员）
+export function uploadVideo(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request.post("/videos/upload", formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  });
+}

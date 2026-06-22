@@ -62,12 +62,20 @@
             </div>
 
             <div class="flex gap-12px">
-              <el-button type="primary" size="large" @click="handlePlay">
+              <el-button
+                type="primary"
+                size="large"
+                @click="handlePlay"
+                :disabled="!video.videoUrl"
+              >
                 <el-icon class="mr-4px"><VideoPlay /></el-icon>立即播放
               </el-button>
               <el-button :type="isFavorited ? 'warning' : 'default'" size="large" @click="handleFavorite">
                 <el-icon class="mr-4px"><Star /></el-icon>{{ isFavorited ? '已收藏' : '收藏' }}
               </el-button>
+            </div>
+            <div v-if="!video.videoUrl" class="mt-8px text-12px text-orange-500">
+              * 该影视暂无视频文件
             </div>
           </el-col>
         </el-row>
@@ -118,7 +126,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { VideoPlay, Star, Pointer } from '@element-plus/icons-vue'
 import { getVideo } from '@/api/video'
@@ -127,6 +135,7 @@ import { checkFavorite, addFavorite, removeFavorite } from '@/api/favorite'
 import { playVideo } from '@/api/play'
 
 const route = useRoute()
+const router = useRouter()
 const video = ref(null)
 const comments = ref([])
 const loading = ref(false)
@@ -166,20 +175,14 @@ const loadData = async () => {
   }
 }
 
-const handlePlay = async () => {
+const handlePlay = () => {
   if (!video.value) return
-  try {
-    const result = await playVideo({
-      userId: user?.id,
-      videoId: video.value.id,
-    })
-    if (result?.playUrl) {
-      window.open(result.playUrl, '_blank')
-    } else {
-      ElMessage.info('播放地址暂不可用')
-    }
-  } catch {
-    // 错误已处理
+
+  // 直接跳转到视频URL
+  if (video.value.videoUrl) {
+    window.open(video.value.videoUrl, '_blank')
+  } else {
+    ElMessage.warning('该影视暂无视频地址')
   }
 }
 

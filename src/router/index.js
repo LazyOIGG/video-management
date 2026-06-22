@@ -11,6 +11,7 @@ const routes = [
       { path: "home", component: () => import("@/views/Home.vue") },
       { path: "videos", component: () => import("@/views/VideoList.vue") },
       { path: "video/:id", component: () => import("@/views/VideoDetail.vue") },
+      { path: "play/:id", component: () => import("@/views/VideoPlayer.vue") },
       { path: "favorites", component: () => import("@/views/Favorites.vue") },
       { path: "history", component: () => import("@/views/PlayHistory.vue") },
       { path: "user", component: () => import("@/views/User.vue") },

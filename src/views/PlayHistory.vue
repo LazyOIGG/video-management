@@ -72,22 +72,15 @@ const goDetail = (id) => {
   router.push(`/video/${id}`)
 }
 
-const handlePlay = async (row) => {
-  try {
-    const result = await playVideo({
-      userId: user?.id,
-      videoId: row.videoId,
-      episode: row.episode,
-      progress: row.progress,
-    })
-    if (result?.playUrl) {
-      window.open(result.playUrl, '_blank')
-    } else {
-      ElMessage.info('播放地址暂不可用')
+const handlePlay = (row) => {
+  // 跳转到播放页面，带上集数和进度参数
+  router.push({
+    path: `/play/${row.videoId}`,
+    query: {
+      episode: row.episode || undefined,
+      progress: row.progress || undefined
     }
-  } catch {
-    // 错误已处理
-  }
+  })
 }
 
 onMounted(loadHistory)
